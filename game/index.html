@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DORONG SUNGAI — Shove Tactics: 24 missions, 16 classes, 32 skills, 72 stars</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; background: #0d1f16; color: #eef6ee; overflow: hidden; }
+  #app { width: 1280px; height: 720px; margin: 0 auto; position: relative; background: linear-gradient(160deg, #123524, #0d1f16 60%, #10261c); }
+  button { font-family: inherit; cursor: pointer; }
+  .strip { background: #ffd60a; color: #1b1b1b; font-weight: 800; padding: 5px 12px; border-radius: 6px; display: inline-block; font-size: 15px; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(0,0,0,.5); vertical-align: -1px; margin-right: 5px; }
+  .lv { background: #2ec4b6; color: #06231f; font-weight: 800; border-radius: 8px; padding: 1px 7px; font-size: 12px; }
+  /* menu */
+  #screen-menu { height: 720px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 30px; }
+  #screen-menu h1 { font-size: 64px; letter-spacing: 2px; color: #ffe66d; text-shadow: 0 4px 0 #7a5c00; }
+  #screen-menu .sub { font-size: 22px; color: #b7e4c7; }
+  #screen-menu .story { max-width: 780px; font-size: 17px; line-height: 1.5; color: #d8f3dc; }
+  .big-btn { background: #2ec4b6; color: #06231f; border: none; font-size: 22px; font-weight: 900; padding: 14px 44px; border-radius: 12px; box-shadow: 0 5px 0 #147d72; }
+  .big-btn.alt { background: #ffd60a; box-shadow: 0 5px 0 #b89b00; }
+  .how { display: flex; gap: 12px; max-width: 980px; }
+  .how div { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: 10px 14px; font-size: 14px; text-align: left; }
+  .how b { color: #ffe66d; }
+  /* campaign + roster */
+  .screen-head { padding: 14px 20px 6px; }
+  .screen-head h2 { font-size: 30px; color: #ffe66d; margin-bottom: 8px; }
+  .screen-head .story { margin-top: 8px; font-size: 15px; color: #d8f3dc; }
+  .campaign-map { padding: 8px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .region { border-radius: 12px; padding: 8px 12px; }
+  .region-0 { background: rgba(58,134,255,.16); } .region-1 { background: rgba(149,213,178,.16); }
+  .region-2 { background: rgba(45,106,79,.35); } .region-3 { background: rgba(141,110,99,.28); }
+  .region h3 { font-size: 16px; margin-bottom: 6px; color: #ffe66d; }
+  .nodes { display: flex; gap: 8px; }
+  .node { flex: 1; background: rgba(0,0,0,.35); color: #eef6ee; border: 2px solid rgba(255,255,255,.25); border-radius: 10px; padding: 6px 6px 5px; display: flex; flex-direction: column; gap: 1px; text-align: center; }
+  .node:hover:not(.locked) { border-color: #ffd60a; }
+  .node.perfect { border-color: #ffd60a; background: rgba(255,214,10,.15); }
+  .node.locked { opacity: .45; cursor: default; }
+  .node-num { font-size: 19px; font-weight: 900; color: #ffe66d; }
+  .node-name { font-size: 11.5px; font-weight: 700; line-height: 1.15; min-height: 27px; }
+  .node-stars { color: #ffd60a; font-size: 15px; }
+  .node-obj { font-size: 10px; color: #b7e4c7; line-height: 1.15; }
+  .roster-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; padding: 10px 16px; }
+  .roster-card { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); border-radius: 10px; padding: 8px 10px; }
+  .roster-card.wounded { opacity: .6; border-color: #ff8787; }
+  .roster-top { font-size: 15px; display: flex; align-items: center; gap: 4px; }
+  .roster-top .lv { margin-left: auto; }
+  .roster-stats { font-size: 12.5px; color: #b7e4c7; margin: 3px 0; font-weight: 700; }
+  .skill-chip { background: #1b4332; border: 1px solid #40916c; color: #d8f3dc; border-radius: 10px; padding: 1px 7px; font-size: 11.5px; font-weight: 700; }
+  .roster-blurb { font-size: 11.5px; color: #cfe8d4; margin-top: 3px; line-height: 1.3; }
+  .roster-foot { padding: 2px 16px; display: flex; align-items: center; gap: 14px; }
+  .roster-note { font-size: 13px; color: #b7e4c7; font-weight: 700; }
+  .legend { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 5px 9px; font-size: 11px; line-height: 1.45; }
+  .legend b { color: #ffe66d; }
+  .legend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin: 0 3px 0 7px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.5); }
+  .hurt { color: #ff8787; }
+  .back-row { padding: 4px 20px; }
+  .back-btn { background: rgba(255,255,255,.12); color: #eef6ee; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; padding: 7px 16px; font-weight: 700; }
+  /* battle */
+  #screen-battle { height: 720px; flex-direction: column; }
+  #battle-top { height: 78px; padding: 5px 10px 3px; }
+  #mission-strip { font-size: 14.5px; }
+  #turn-order { margin-top: 5px; display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; overflow: hidden; }
+  .to-label { font-weight: 900; color: #ffe66d; font-size: 12px; margin-right: 2px; }
+  .to-chip { background: rgba(255,255,255,.1); border: 1.5px solid rgba(255,255,255,.25); border-radius: 12px; padding: 2px 7px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .to-chip.enemy { border-color: rgba(255,135,135,.6); }
+  .to-chip.active { background: #ffd60a; color: #1b1b1b; border-color: #fff; }
+  .to-chip.down { opacity: .35; text-decoration: line-through; }
+  #battle-main { display: flex; gap: 8px; padding: 0 8px; }
+  #board { background: #224; border: 3px solid #08130d; border-radius: 6px; }
+  #side { width: 376px; display: flex; flex-direction: column; gap: 6px; }
+  .boss-bar { background: rgba(0,0,0,.45); border: 1.5px solid #e63946; border-radius: 8px; padding: 5px 9px; font-weight: 800; font-size: 13px; }
+  .boss-track { height: 12px; background: #3a0d12; border-radius: 6px; margin: 3px 0; }
+  .boss-fill { height: 100%; background: linear-gradient(90deg, #e63946, #ff922b); border-radius: 6px; }
+  .boss-note { font-size: 11.5px; color: #ffb3ba; }
+  .unit-card { background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.2); border-radius: 8px; padding: 6px 10px; }
+  .unit-name { font-size: 17px; font-weight: 900; }
+  .foe { color: #ff8787; font-size: 12px; }
+  .unit-stats { font-size: 13px; color: #b7e4c7; font-weight: 700; }
+  .miss-note { color: #ffd43b; font-size: 12.5px; font-weight: 700; }
+  .forecast { background: #fff3bf; color: #1b1b1b; border: 2.5px solid #e8a100; border-radius: 8px; padding: 7px 10px; min-height: 86px; }
+  .forecast.empty { background: rgba(255,255,255,.07); color: #cfe8d4; border-color: rgba(255,255,255,.2); font-size: 13px; }
+  .fc-title { font-weight: 900; font-size: 13px; letter-spacing: .5px; }
+  .fc-line { font-weight: 800; font-size: 15px; }
+  .fc-math { font-size: 16.5px; font-weight: 900; color: #a61e00; }
+  .fc-push { font-size: 14px; font-weight: 800; color: #0b5fa5; }
+  .fc-hint { font-size: 11.5px; color: #555; }
+  .actions-title { font-weight: 900; font-size: 14px; color: #ffe66d; }
+  .skill-btn { display: block; width: 100%; text-align: left; background: #1b4332; color: #eef6ee; border: 2px solid #40916c; border-radius: 8px; padding: 6px 10px; margin-top: 5px; }
+  .skill-btn b { font-size: 15px; display: block; }
+  .skill-btn span { font-size: 12px; color: #b7e4c7; }
+  .skill-btn.armed { background: #ffd60a; color: #1b1b1b; border-color: #fff; }
+  .skill-btn.armed span { color: #333; }
+  .skill-btn.wait { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.3); }
+  .enemy-turn { color: #ff8787; font-weight: 800; padding: 8px; }
+  #terrain-line { font-size: 13px; font-weight: 800; color: #a5d8ff; min-height: 18px; }
+  #message-line { font-size: 13.5px; color: #ffe66d; font-weight: 700; min-height: 20px; }
+  #battle-foot { display: flex; gap: 8px; padding: 5px 8px; align-items: flex-start; }
+  #log-slot { flex: 1; font-size: 12.5px; color: #cfe8d4; background: rgba(0,0,0,.3); border-radius: 8px; padding: 5px 10px; height: 52px; overflow: hidden; }
+  .foot-btns { display: flex; gap: 6px; }
+  .foot-btns button { background: rgba(255,255,255,.12); color: #eef6ee; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; padding: 8px 14px; font-weight: 700; }
+  #result-overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5,15,9,.72); }
+  .result-card { background: #123524; border: 3px solid #ffd60a; border-radius: 16px; padding: 26px 34px; text-align: center; max-width: 560px; }
+  .result-card h2 { font-size: 30px; color: #ffe66d; }
+  .result-stars { font-size: 44px; color: #ffd60a; letter-spacing: 6px; }
+  .medal { background: rgba(255,214,10,.15); border: 1px solid #ffd60a; border-radius: 12px; padding: 3px 10px; font-weight: 800; font-size: 13px; }
+  .result-buttons { margin-top: 14px; display: flex; gap: 8px; justify-content: center; }
+  .result-buttons button { background: #2ec4b6; border: none; font-weight: 900; padding: 10px 18px; border-radius: 10px; font-size: 15px; }
+  #autotest-result { position: absolute; left: 0; top: 0; background: #000; color: #0f0; font-size: 10px; max-width: 1280px; white-space: pre-wrap; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="screen-menu">
+    <div class="strip">24 missions · 16 classes · 32 skills · 72★ · 9 terrains</div>
+    <h1>DORONG SUNGAI</h1>
+    <div class="sub">Shove Tactics — push them into the river</div>
+    <p class="story">The harvest fleet of Tirtawangi sails in 24 missions. Hold the river forts until it arrives: shove raiders into rivers, cliffs and fire, read the red telegraphs where enemy blows will land — then twist those telegraphs onto empty ground. If a fort falls, the rice never reaches the capital.</p>
+    <div>
+      <button class="big-btn" id="btn-play">▶ Campaign — 24 missions</button>
+      <button class="big-btn alt" id="btn-roster">Roster — 16 classes</button>
+    </div>
+    <div class="how">
+      <div><b>1 · MOVE</b><br>Blue tiles show where the active unit can go. Forest +2 DEF, hills +15 hit, forts +3 DEF.</div>
+      <div><b>2 · FORECAST</b><br>Pick a skill and hover a foe: damage and hit math are spelled out, LETHAL flagged, before you commit.</div>
+      <div><b>3 · DORONG!</b><br>Shoves push foes 1–2 tiles. River +6, fire +5, cliff +10 — the map is your biggest weapon.</div>
+      <div><b>4 · TELEGRAPHS</b><br>Red tiles mark incoming enemy attacks. Move away, shove the attacker, twist or swap the aim.</div>
+    </div>
+    <div style="font-size:13px;color:#9fd8b4">Mouse + keyboard (1/2 skills · W wait · arrows + Enter · M mute) · Progress, stars and levels save in your browser</div>
+  </div>
+
+  <div id="screen-campaign" style="display:none">
+    <div id="campaign-body"></div>
+    <div class="back-row"><button class="back-btn" id="btn-campaign-back">← Menu</button></div>
+  </div>
+
+  <div id="screen-roster" style="display:none">
+    <div id="roster-body"></div>
+    <div class="back-row"><button class="back-btn" id="btn-roster-back">← Menu</button></div>
+  </div>
+
+  <div id="screen-battle" style="display:none">
+    <div id="battle-top">
+      <span class="strip" id="mission-strip">24 missions · 16 classes · 32 skills · 72★</span>
+      <div id="turn-order"></div>
+    </div>
+    <div id="battle-main">
+      <canvas id="board" width="880" height="576"></canvas>
+      <div id="side">
+        <div id="boss-slot"></div>
+        <div id="unit-slot"></div>
+        <div id="forecast-slot"></div>
+        <div id="actions"></div>
+        <div id="terrain-line"></div>
+        <div class="legend"><b>TERRAIN</b><span class="sw" style="background:#2d6a4f"></span>Forest +2 DEF, −20 hit<span class="sw" style="background:#3a86ff"></span>River shove +6<span class="sw" style="background:#bc9a5f"></span>Hill +15 hit, +1 range<span class="sw" style="background:#95d5b2"></span>Sawah slow +1 DEF<span class="sw" style="background:#e85d04"></span>Fire shove +5<span class="sw" style="background:#8d6e63"></span>Cliff shove +10<span class="sw" style="background:#adb5bd"></span>Fort +3 DEF<span class="sw" style="background:#e63946"></span>⚠ telegraph = incoming attack</div>
+        <div id="message-line"></div>
+      </div>
+    </div>
+    <div id="battle-foot">
+      <div id="log-slot"></div>
+      <div class="foot-btns">
+        <button id="btn-mute">🔊 Sound on</button>
+        <button id="btn-battle-quit">Campaign map</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="result-overlay"></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
