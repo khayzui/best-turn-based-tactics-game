@@ -1,8 +1,8 @@
 # DORONG SUNGAI — Shove Tactics: 24 missions, 16 classes, 32 skills, 72 stars
 
-![competition](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600.svg)
-![rank](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/khayzui/best-turn-based-tactics-game/rank.svg)
-![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/khayzui/best-turn-based-tactics-game/reward.svg)
+[![make.fun · best-turn-based-tactics-game-20261213-1600](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
+[![rank](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/khayzui/best-turn-based-tactics-game/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
+[![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/khayzui/best-turn-based-tactics-game/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
 
 **24 missions · 16 classes · 32 skills · 72 stars · 9 terrains · 4 named bosses — a turn-based tactics game whose one verb is DORONG (shove): push raiders into rivers, cliffs and fire, read the red telegraphs where enemy blows will land, then twist those telegraphs onto empty ground. Hold the river forts of Tirtawangi until the harvest fleet arrives, or the rice never reaches the capital.**
 
