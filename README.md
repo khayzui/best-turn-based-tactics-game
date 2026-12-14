@@ -4,11 +4,11 @@
 [![rank](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/khayzui/best-turn-based-tactics-game/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
 [![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/khayzui/best-turn-based-tactics-game/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600?utm_source=github&utm_medium=readme&utm_campaign=best-turn-based-tactics-game-20261213-1600)
 
-**36 missions · 20 classes · 48 skills · 12 relics · 108 stars · 9 terrains · 5 named two-phase bosses — a turn-based tactics game whose verbs are DORONG (shove), TARIK (pull) and CHAIN: push raiders into rivers, cliffs and fire, drag them back into the current, chain lightning between foes, read the red telegraphs where enemy blows will land, then twist those telegraphs onto empty ground. Hold the river forts of Tirtawangi until the harvest fleet arrives, or the rice never reaches the capital.**
+**36 missions · 20 classes · 48 skills · 12 relics · 108 stars · 9 terrains · 5 named two-phase bosses — a turn-based tactics game whose verbs are DORONG (shove), TARIK (pull) and CHAIN: push raiders into rivers, cliffs and fire, drag them back into the current, chain lightning between foes, read the red telegraphs where enemy blows will land, then twist those telegraphs onto empty ground. Hold the river forts of Tirtawangi until the harvest fleet arrives, or the rice never reaches the capital. Endless Sungai and Daily Arus skirmishes replay unlocked missions with fresh seeds.**
 
-![Mission 29 mid-battle: forecast damage math, MISS-risk reason, DORONG arrow into the river, red telegraphs](screenshots/1-battle.jpg)
-![Campaign map: 36 missions in 4 biomes, 18/36 cleared, stars and relics earned](screenshots/2-campaign.jpg)
-![Roster: 20 classes with stats and skills, plus the 12-relic shelf](screenshots/3-roster.jpg)
+![Mission 29 mid-battle: layered river terrain, unit shadows and class gear, forecast damage math, MISS-risk reason, DORONG arrow into the river, red telegraphs](screenshots/1-battle.jpg)
+![Campaign map: 36 missions in 4 biomes, 18/36 cleared, stars and relics earned, Endless Sungai and Daily Arus mode tiles](screenshots/2-campaign.jpg)
+![Roster: 20 classes with stats and skills, medals strip, plus the 12-relic armory shelf](screenshots/3-roster.jpg)
 ![Boss fight: Laksamana Banjir in FASE 2 with his 3x3 telegraph](screenshots/4-boss.jpg)
 
 ## How it plays
