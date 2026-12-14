@@ -151,7 +151,12 @@ export function forecastHtml(state) {
   const target = state.units.find((u) => u.id === fc.targetId);
   const attacker = state.units.find((u) => u.id === fc.attackerId);
   return '<div class="forecast"><div class="fc-title">FORECAST — ' + fc.skillId + (fc.lethal ? ' <span class="fc-lethal">LETHAL</span>' : '') + '</div>' +
-    '<div class="fc-line">' + attacker.name + ' → ' + target.name + ' (' + target.hp + '/' + target.maxHp + ' HP) · HIT ' + fc.hit + '%</div>' +
+    '<div class="fc-head"><span class="fc-big' + (fc.lethal ? ' kill' : '') + '">DMG ' + fc.total + '</span>' +
+    '<span class="fc-chip hit">HIT ' + fc.hit + '%</span>' +
+    '<span class="fc-chip miss">MISS ' + fc.missChance + '%</span>' +
+    (fc.hazard > 0 ? '<span class="fc-chip hz">+' + fc.hazard + ' hazard</span>' : '') +
+    (fc.lethal ? '<span class="fc-chip kill">☠ KILL</span>' : '') + '</div>' +
+    '<div class="fc-line">' + attacker.name + ' → ' + target.name + ' (' + target.hp + '/' + target.maxHp + ' HP)</div>' +
     '<div class="fc-math">' + fc.dmgText + '</div>' +
     '<div class="fc-hit">hit ' + fc.hit + '% = ' + fc.parts.join(' ') + '</div>' +
     '<div class="fc-miss">' + fc.missText + '</div>' +

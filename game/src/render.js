@@ -1,10 +1,16 @@
-// render.js — draws the battle board on canvas: terrain with readable icons,
-// move/range overlays that never hide the board, red telegraph tiles with
-// their damage printed on them, the DORONG shove arrow and TARIK pull arrow
-// into hazards, and large unit silhouettes that differ per class (spear,
-// bow, horse, shield, staff, keris, buffalo horns, fishing net, rain cloud,
-// crocodile, estuary bar, the River Queen's crown...) with HP bars, levels
-// and a FASE 2 marker on enraged bosses.
+// render.js — draws the battle board on canvas as raised 2.5D blocks:
+// every tile is extruded (south + east faces, taller for high terrain) so
+// the board reads with real depth at screenshot size, while grid coords,
+// telegraphs and labels stay exactly readable. Terrain with readable
+// icons, move/range overlays that never hide the board, red telegraph
+// tiles with their damage printed on them, the DORONG shove arrow and
+// TARIK pull arrow into hazards, a forecast card pinned to the target
+// (damage total, hit/miss, counter, LETHAL), and large unit silhouettes
+// that differ per class (spear, bow, horse, shield, staff, keris,
+// buffalo horns, fishing net, rain cloud, crocodile, estuary bar, the
+// River Queen's crown...) with HP bars, levels and a FASE 2 marker on
+// enraged bosses. The static terrain layer is cached offscreen; only
+// overlays, units and arrows redraw per frame.
 import { MAP_W, MAP_H, TERRAIN } from './data-missions.js';
 import { CLASSES } from './data-classes.js';
 import { terrainAt, unitAt, currentUnit, reachableTiles, livingUnits, shoveDirection } from './world.js';
@@ -16,6 +22,22 @@ export const BOARD_W = MAP_W * TILE_W; // 880
 export const BOARD_H = MAP_H * TILE_H; // 576
 
 function tileXY(x, y) { return [x * TILE_W, y * TILE_H]; }
+
+// v4 pseudo-3D extrusion: each tile's top face lifts by its terrain
+// height; the south face fills the gap to the tile's base line and a
+// slim east face catches the light. High terrain (hills, cliffs, forts,
+// rocks) stands taller; the river sits sunken below the banks. Row 0
+// caps its lift so top faces and HP bars never clip off the canvas.
+const LIFT = { '.': 8, F: 10, W: 7, R: 4, X: 7, H: 16, C: 20, B: 18, '#': 16 };
+const EAST = 6; // east-face width in px
+function tileLift(ch, y) {
+  const l = LIFT[ch] !== undefined ? LIFT[ch] : 5;
+  return y === 0 ? Math.min(l, 6) : l;
+}
+function tileTopY(x, y, state) { return y * TILE_H - tileLift(terrainAt(state, x, y), y); }
+function tileCenter(state, x, y) {
+  return [x * TILE_W + TILE_W / 2, y * TILE_H + TILE_H / 2 - tileLift(terrainAt(state, x, y), y)];
+}
 
 // Deterministic texture variation: the board looks hand-painted, but every
 // screenshot of the same state renders identically.
@@ -48,41 +70,73 @@ function softEllipse(ctx, x, y, rx, ry, fill) {
   ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
 }
 
-function drawTileBase(ctx, ch, x, y) {
+function drawTileBlock(ctx, ch, x, y) {
   const [px, py] = tileXY(x, y);
   const t = TERRAIN[ch];
-  const g = ctx.createLinearGradient(px, py, px + TILE_W, py + TILE_H);
-  g.addColorStop(0, shade(t.color, ch === 'R' ? 24 : 16));
+  const lift = tileLift(ch, y);
+  const ty = py - lift; // top-face top edge
+  // South face: the extruded front of the block, darkest at the foot.
+  // High terrain gets faint strata so cliffs/hills read as rock, not paint.
+  const south = ctx.createLinearGradient(px, ty + TILE_H, px, py + TILE_H);
+  south.addColorStop(0, shade(t.color, -50));
+  south.addColorStop(1, shade(t.color, -86));
+  ctx.fillStyle = south;
+  ctx.fillRect(px, ty + TILE_H, TILE_W, lift);
+  if (lift >= 11) {
+    ctx.strokeStyle = 'rgba(255,240,210,0.16)'; ctx.lineWidth = 1;
+    for (let i = 1; i <= 2; i++) {
+      const ly = ty + TILE_H + Math.round(lift * i / 3);
+      ctx.beginPath(); ctx.moveTo(px + 2, ly); ctx.lineTo(px + TILE_W - 2, ly); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,0.30)';
+    ctx.beginPath(); ctx.moveTo(px + 2, ty + TILE_H + Math.round(lift / 2)); ctx.lineTo(px + TILE_W - 2, ty + TILE_H + Math.round(lift / 2)); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.40)';
+  ctx.fillRect(px, py + TILE_H - 1.5, TILE_W, 1.5);
+  // East face: a slim parallelogram catching mid light; the next tile's
+  // top paints over most of it, leaving a bevel where heights differ.
+  const east = ctx.createLinearGradient(px + TILE_W, ty, px + TILE_W + EAST, ty + TILE_H);
+  east.addColorStop(0, shade(t.color, -16));
+  east.addColorStop(1, shade(t.color, -44));
+  ctx.fillStyle = east;
+  ctx.beginPath();
+  ctx.moveTo(px + TILE_W, ty);
+  ctx.lineTo(px + TILE_W + EAST, ty + 3);
+  ctx.lineTo(px + TILE_W + EAST, ty + TILE_H + 3);
+  ctx.lineTo(px + TILE_W, ty + TILE_H);
+  ctx.closePath(); ctx.fill();
+  // Top face: the v3 gradient + mottle, lifted.
+  const g = ctx.createLinearGradient(px, ty, px + TILE_W, ty + TILE_H);
+  g.addColorStop(0, shade(t.color, ch === 'R' ? 26 : 18));
   g.addColorStop(0.52, t.color);
-  g.addColorStop(1, shade(t.color, -24));
+  g.addColorStop(1, shade(t.color, -20));
   ctx.fillStyle = g;
-  ctx.fillRect(px, py, TILE_W, TILE_H);
+  ctx.fillRect(px, ty, TILE_W, TILE_H);
   // Mottled ground texture (kept faint so units and telegraphs stay readable).
   for (let i = 0; i < 5; i++) {
     const ox = 8 + hash2(x, y, i * 3 + 1) * 64;
     const oy = 8 + hash2(x, y, i * 3 + 2) * 56;
     const r = 7 + hash2(x, y, i * 3 + 3) * 13;
-    softEllipse(ctx, px + ox, py + oy, r, r * 0.42, i % 2 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.065)');
+    softEllipse(ctx, px + ox, ty + oy, r, r * 0.42, i % 2 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.065)');
   }
-  // Raised ground gets a shaded front lip: hills, cliffs, forts and rocks
-  // read as lifted terrain instead of flat stickers.
-  if (ch === 'H' || ch === 'C' || ch === 'B' || ch === '#') {
-    const lip = ctx.createLinearGradient(px, py + TILE_H - 16, px, py + TILE_H);
-    lip.addColorStop(0, 'rgba(0,0,0,0)');
-    lip.addColorStop(1, 'rgba(0,0,0,0.30)');
-    ctx.fillStyle = lip;
-    ctx.fillRect(px, py + TILE_H - 16, TILE_W, 16);
-    ctx.fillStyle = 'rgba(255,255,255,0.20)';
-    ctx.fillRect(px, py, TILE_W, 3);
-  }
+  // Inner shade where the top face meets its front edge: sells the step.
+  const step = ctx.createLinearGradient(px, ty + TILE_H - 7, px, ty + TILE_H);
+  step.addColorStop(0, 'rgba(0,0,0,0)');
+  step.addColorStop(1, 'rgba(0,0,0,0.20)');
+  ctx.fillStyle = step;
+  ctx.fillRect(px, ty + TILE_H - 7, TILE_W, 7);
+  // Sun catches the top edge of every block; raised ground glints more.
+  ctx.fillStyle = lift >= 11 ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.13)';
+  ctx.fillRect(px, ty, TILE_W, lift >= 11 ? 3 : 2);
 }
 
 export function drawTerrainTile(ctx, ch, x, y) {
   const [px, py] = tileXY(x, y);
   const t = TERRAIN[ch];
-  drawTileBase(ctx, ch, x, y);
+  const ty = py - tileLift(ch, y);
+  drawTileBlock(ctx, ch, x, y);
   ctx.save();
-  ctx.translate(px, py);
+  ctx.translate(px, ty);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   if (ch === 'F') { // forest: layered canopies with trunks, shade and sunlit tops
@@ -223,21 +277,20 @@ export function drawTerrainTile(ctx, ch, x, y) {
     for (const [ox, oy] of [[26, 24], [52, 44]]) { ctx.beginPath(); ctx.arc(ox, oy, 2, 0, Math.PI * 2); ctx.fill(); }
   }
   ctx.restore();
-  // Fine bevel: light catches the top/left, shade settles at the foot.
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(px + 0.5, py + TILE_H - 1); ctx.lineTo(px + 0.5, py + 0.5); ctx.lineTo(px + TILE_W - 1, py + 0.5); ctx.stroke();
+  // Fine bevel on the top face: light catches the top/left, shade settles
+  // at the front edge where the face steps down.
+  ctx.strokeStyle = 'rgba(255,255,255,0.20)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(px + 0.5, ty + TILE_H - 1); ctx.lineTo(px + 0.5, ty + 0.5); ctx.lineTo(px + TILE_W - 1, ty + 0.5); ctx.stroke();
   ctx.strokeStyle = t.edge; ctx.lineWidth = 1;
-  ctx.strokeRect(px + 0.5, py + 0.5, TILE_W - 1, TILE_H - 1);
+  ctx.strokeRect(px + 0.5, ty + 0.5, TILE_W - 1, TILE_H - 1);
 }
 
 // One big, readable silhouette per class shape. Drawn inside a 64x60 box.
 // v3 adds shaded clothing, headbands/sashes and larger class gear so the
 // weapon or tool of each class survives at screenshot size.
-// One big, readable silhouette per class shape. Drawn inside a 64x60 box.
-// v3 adds shaded clothing, headbands/sashes and larger class gear so the
-// weapon or tool of each class survives at screenshot size.
+// v4 scales figures up again so class gear reads at thumbnail size.
 export function drawUnitSilhouette(ctx, shape, color, big) {
-  const s = big ? 1.55 : 1.28;
+  const s = big ? 1.76 : 1.5;
   ctx.save();
   ctx.scale(s, s);
   ctx.lineCap = 'round';
@@ -421,12 +474,15 @@ export function drawUnitSilhouette(ctx, shape, color, big) {
 
 export function drawUnit(ctx, state, unit, ui) {
   const [px, py] = tileXY(unit.x, unit.y);
-  const cx = px + TILE_W / 2, cy = py + TILE_H / 2;
+  const lift = tileLift(terrainAt(state, unit.x, unit.y), unit.y);
+  const ty = py - lift; // the top face the unit stands on
+  const cx = px + TILE_W / 2, cy = py + TILE_H / 2 - lift;
   const cls = CLASSES[unit.classId];
   const isCurrent = currentUnit(state) && currentUnit(state).id === unit.id;
-  // Soft contact shadow: layered ellipses lift the unit off the tile.
-  softEllipse(ctx, cx + 3, cy + 28, 31, 9, 'rgba(0,0,0,0.20)');
-  softEllipse(ctx, cx + 1, cy + 27, 26, 7.5, 'rgba(0,0,0,0.22)');
+  // Offset cast shadow: thrown down-right off the raised top face, so the
+  // unit sits ON the block instead of floating in the tile.
+  softEllipse(ctx, cx + 6, cy + 31, 34, 9.5, 'rgba(0,0,0,0.24)');
+  softEllipse(ctx, cx + 3, cy + 29, 28, 8, 'rgba(0,0,0,0.26)');
   // Base disc: gold for the river kingdom, red for the enemy, with a lit rim.
   const base = ctx.createRadialGradient(cx - 8, cy + 19, 3, cx, cy + 24, 29);
   if (unit.side === 'player') { base.addColorStop(0, '#fff3bf'); base.addColorStop(0.55, '#ffd60a'); base.addColorStop(1, '#c9a100'); }
@@ -448,9 +504,9 @@ export function drawUnit(ctx, state, unit, ui) {
   ctx.translate(cx, cy + 1);
   drawUnitSilhouette(ctx, cls.shape, cls.color, !!unit.bossId);
   ctx.restore();
-  if (unit.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.6, unit.flash / 12) + ')'; ctx.fillRect(px + 8, py + 4, TILE_W - 16, TILE_H - 10); }
+  if (unit.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.6, unit.flash / 12) + ')'; ctx.fillRect(px + 8, ty + 4, TILE_W - 16, TILE_H - 10); }
   // HP bar: rounded, segmented and glossed, with the numbers kept on top.
-  const w = 56, hx = cx - w / 2, hy = py + 4;
+  const w = 56, hx = cx - w / 2, hy = Math.max(1, ty + 4);
   ctx.fillStyle = 'rgba(0,0,0,0.28)'; roundedRect(ctx, hx - 1, hy, w + 2, 10, 4); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,0.72)'; roundedRect(ctx, hx - 1, hy - 1, w + 2, 10, 4); ctx.fill();
   const hpW = w * Math.max(0, unit.hp / unit.maxHp);
@@ -465,20 +521,21 @@ export function drawUnit(ctx, state, unit, ui) {
   ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(unit.hp + '/' + unit.maxHp, cx, hy + 8);
   // Level badge with a dark ring so it survives bright terrain.
-  ctx.beginPath(); ctx.arc(px + 11, py + TILE_H - 9, 9, 0, Math.PI * 2);
+  ctx.beginPath(); ctx.arc(px + 11, ty + TILE_H - 9, 9, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
-  ctx.beginPath(); ctx.arc(px + 11, py + TILE_H - 10, 8, 0, Math.PI * 2);
+  ctx.beginPath(); ctx.arc(px + 11, ty + TILE_H - 10, 8, 0, Math.PI * 2);
   ctx.fillStyle = unit.side === 'player' ? '#ffd60a' : '#ff8787'; ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 1.2; ctx.stroke();
   ctx.fillStyle = '#1b1b1b'; ctx.font = 'bold 10px sans-serif';
-  ctx.fillText('' + unit.level, px + 11, py + TILE_H - 6);
+  ctx.fillText('' + unit.level, px + 11, ty + TILE_H - 6);
   if (unit.bossId) {
-    const plate = ctx.createLinearGradient(px - 6, py - 16, px + TILE_W + 6, py - 2);
+    const plateY = Math.max(1, ty - 16);
+    const plate = ctx.createLinearGradient(px - 6, plateY, px + TILE_W + 6, plateY + 14);
     plate.addColorStop(0, 'rgba(20,8,8,0.92)'); plate.addColorStop(0.5, 'rgba(70,12,16,0.92)'); plate.addColorStop(1, 'rgba(20,8,8,0.92)');
-    ctx.fillStyle = plate; roundedRect(ctx, px - 6, py - 16, TILE_W + 12, 14, 4); ctx.fill();
+    ctx.fillStyle = plate; roundedRect(ctx, px - 6, plateY, TILE_W + 12, 14, 4); ctx.fill();
     ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 1.2; ctx.stroke();
     ctx.fillStyle = '#ffd60a'; ctx.font = 'bold 11px sans-serif';
-    ctx.fillText(unit.name.toUpperCase() + (unit.phase2 ? ' · FASE 2' : ''), cx, py - 5);
+    ctx.fillText(unit.name.toUpperCase() + (unit.phase2 ? ' · FASE 2' : ''), cx, plateY + 11);
     if (unit.phase2) { // enrage ring: the phase change is visible at a glance
       ctx.strokeStyle = 'rgba(255,146,43,0.35)'; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.ellipse(cx, cy + 24, 31, 10.5, 0, 0, Math.PI * 2); ctx.stroke();
@@ -489,8 +546,8 @@ export function drawUnit(ctx, state, unit, ui) {
   const statusPill = (text, x, col) => {
     ctx.font = 'bold 10px sans-serif';
     const tw = ctx.measureText(text).width + 12;
-    ctx.fillStyle = 'rgba(0,0,0,0.68)'; roundedRect(ctx, x - tw / 2, py + TILE_H - 17, tw, 14, 6); ctx.fill();
-    ctx.fillStyle = col; ctx.fillText(text, x, py + TILE_H - 6);
+    ctx.fillStyle = 'rgba(0,0,0,0.68)'; roundedRect(ctx, x - tw / 2, ty + TILE_H - 17, tw, 14, 6); ctx.fill();
+    ctx.fillStyle = col; ctx.fillText(text, x, ty + TILE_H - 6);
   };
   if (unit.guardDef > 0) statusPill('GUARD +' + unit.guardDef, cx + 8, '#a5d8ff');
   if (unit.burn > 0) statusPill('BURN', cx + 24, '#ffb35c');
@@ -502,31 +559,33 @@ export function drawTelegraphs(ctx, state, onTop) {
     if (!e.telegraph) continue;
     for (const t of e.telegraph.tiles) {
       const [px, py] = tileXY(t.x, t.y);
+      const ty = py - tileLift(terrainAt(state, t.x, t.y), t.y);
       if (!onTop) {
         ctx.fillStyle = 'rgba(230,57,70,0.42)';
-        ctx.fillRect(px + 2, py + 2, TILE_W - 4, TILE_H - 4);
+        ctx.fillRect(px + 2, ty + 2, TILE_W - 4, TILE_H - 4);
         ctx.strokeStyle = 'rgba(230,57,70,0.75)'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(px + 4, py + TILE_H - 4); ctx.lineTo(px + TILE_W - 4, py + 4); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(px + 4, py + 4); ctx.lineTo(px + TILE_W - 4, py + TILE_H - 4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px + 4, ty + TILE_H - 4); ctx.lineTo(px + TILE_W - 4, ty + 4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px + 4, ty + 4); ctx.lineTo(px + TILE_W - 4, ty + TILE_H - 4); ctx.stroke();
       } else {
         // Drawn again above units so the warning is never hidden.
         ctx.strokeStyle = '#e63946'; ctx.lineWidth = 3;
-        ctx.setLineDash([7, 4]); ctx.strokeRect(px + 3, py + 3, TILE_W - 6, TILE_H - 6); ctx.setLineDash([]);
+        ctx.setLineDash([7, 4]); ctx.strokeRect(px + 3, ty + 3, TILE_W - 6, TILE_H - 6); ctx.setLineDash([]);
         ctx.fillStyle = 'rgba(120,0,10,0.85)';
-        ctx.fillRect(px + TILE_W / 2 - 24, py + TILE_H - 22, 48, 18);
+        ctx.fillRect(px + TILE_W / 2 - 24, ty + TILE_H - 22, 48, 18);
         ctx.fillStyle = '#ffffff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('⚠ ' + e.telegraph.dmg, px + TILE_W / 2, py + TILE_H - 8);
+        ctx.fillText('⚠ ' + e.telegraph.dmg, px + TILE_W / 2, ty + TILE_H - 8);
         ctx.textAlign = 'left';
       }
     }
   }
 }
 
-function drawActionArrow(ctx, attacker, target, steps, color, label, towardAttacker) {
+function drawActionArrow(ctx, state, attacker, target, steps, color, label, towardAttacker) {
   const dir = towardAttacker ? shoveDirection(target, attacker) : shoveDirection(attacker, target);
-  const [px, py] = tileXY(target.x, target.y);
-  const cx = px + TILE_W / 2, cy = py + TILE_H / 2;
-  const ex = cx + dir.x * TILE_W * steps, ey = cy + dir.y * TILE_H * steps;
+  const [cx, cy] = tileCenter(state, target.x, target.y);
+  const destX = Math.max(0, Math.min(MAP_W - 1, target.x + dir.x * steps));
+  const destY = Math.max(0, Math.min(MAP_H - 1, target.y + dir.y * steps));
+  const [ex, ey] = tileCenter(state, destX, destY);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // dark under-stroke + coloured body + pale core: the arrow pops on any terrain
   for (const [w, col] of [[11, 'rgba(0,0,0,0.45)'], [7, color], [2.5, 'rgba(255,255,255,0.75)']]) {
@@ -551,52 +610,119 @@ function drawActionArrow(ctx, attacker, target, steps, color, label, towardAttac
 }
 
 export function drawShoveArrow(ctx, state, attacker, target, push) {
-  drawActionArrow(ctx, attacker, target, push, '#ffd60a', 'DORONG!', false);
+  drawActionArrow(ctx, state, attacker, target, push, '#ffd60a', 'DORONG!', false);
 }
 
 // TARIK arrow: from the target back toward the attacker, in river blue.
 export function drawPullArrow(ctx, state, attacker, target, pull) {
-  drawActionArrow(ctx, attacker, target, pull, '#4cc9f0', 'TARIK!', true);
+  drawActionArrow(ctx, state, attacker, target, pull, '#4cc9f0', 'TARIK!', true);
+}
+
+// The terrain never changes during a battle, so the extruded blocks,
+// cast shadows and light wash are painted once into an offscreen layer
+// and blitted per frame. Redraw cost then scales with units + overlays,
+// not with 88 textured blocks.
+let terrainCache = { sig: '', canvas: null };
+function terrainLayer(state) {
+  let sig = '';
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) sig += terrainAt(state, x, y);
+  if (terrainCache.sig === sig && terrainCache.canvas) return terrainCache.canvas;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = BOARD_W; c.height = BOARD_H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#14231a'; // dark earth behind the blocks
+  g.fillRect(0, 0, BOARD_W, BOARD_H);
+  // Painter's order: back rows first, so nearer blocks occlude the feet
+  // of the blocks behind them — the occlusion that sells the depth.
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) drawTerrainTile(g, terrainAt(state, x, y), x, y);
+  // Raised terrain casts a soft shadow onto the top face below it, so
+  // hills, cliffs, forts and rocks sit IN the landscape instead of on it.
+  for (let y = 0; y < MAP_H - 1; y++) {
+    for (let x = 0; x < MAP_W; x++) {
+      const ch = terrainAt(state, x, y);
+      if (tileLift(ch, y) < 11) continue;
+      const [px] = tileXY(x, y + 1);
+      const ty = tileTopY(x, y + 1, state);
+      const cast = g.createLinearGradient(px, ty, px, ty + 22);
+      cast.addColorStop(0, 'rgba(10,20,10,0.42)');
+      cast.addColorStop(1, 'rgba(10,20,10,0)');
+      g.fillStyle = cast;
+      g.fillRect(px + 3, ty, TILE_W - 6, 22);
+    }
+  }
+  // One soft light wash + gentle vignette: the board gains a lit centre
+  // and shaded rim without hiding a single tile or telegraph.
+  const light = g.createRadialGradient(BOARD_W * 0.42, BOARD_H * 0.36, 60, BOARD_W / 2, BOARD_H / 2, BOARD_W * 0.72);
+  light.addColorStop(0, 'rgba(255,244,190,0.07)');
+  light.addColorStop(0.62, 'rgba(255,255,255,0)');
+  light.addColorStop(1, 'rgba(0,0,0,0.13)');
+  g.fillStyle = light;
+  g.fillRect(0, 0, BOARD_W, BOARD_H);
+  terrainCache = { sig, canvas: c };
+  return c;
+}
+
+// Forecast card pinned to the target on the board itself: the damage
+// total, hit/miss split and counter verdict readable at the point of
+// action, mirroring the side panel's full math.
+function drawForecastCard(ctx, state, target) {
+  const fc = state.forecast;
+  if (!fc || !target) return;
+  const [tcx, tcy] = tileCenter(state, target.x, target.y);
+  const ty = tileTopY(target.x, target.y, state);
+  const lines = [];
+  lines.push({ text: 'DMG ' + fc.total + (fc.lethal ? '  ☠ LETHAL' : ''), font: 'bold 21px sans-serif', col: fc.lethal ? '#ff8787' : '#ffe66d' });
+  let l2 = 'HIT ' + fc.hit + '% · MISS ' + fc.missChance + '%';
+  if (fc.hazard > 0) l2 += ' · +' + fc.hazard + ' hazard';
+  lines.push({ text: l2, font: 'bold 13px sans-serif', col: '#a5d8ff' });
+  if (fc.counterText) {
+    let ct = fc.counterText.replace(target.name + ' strikes back ', '').replace("you strike from outside " + target.name + "'s range", 'out of range');
+    lines.push({ text: ct, font: 'bold 12px sans-serif', col: fc.counterText.includes('LETHAL to you') ? '#ff8787' : '#ffb3ba' });
+  }
+  let cardW = 150;
+  for (const ln of lines) { ctx.font = ln.font; cardW = Math.max(cardW, ctx.measureText(ln.text).width + 22); }
+  const cardH = 14 + lines.length * 19;
+  let cx0 = Math.max(4, Math.min(BOARD_W - cardW - 4, tcx - cardW / 2));
+  let cy0 = ty - cardH - 10;
+  if (cy0 < 4) cy0 = Math.min(BOARD_H - 30 - cardH, ty + TILE_H + 8);
+  // pointer nub toward the target
+  ctx.fillStyle = 'rgba(12,20,14,0.94)';
+  ctx.beginPath();
+  const nubX = Math.max(cx0 + 14, Math.min(cx0 + cardW - 14, tcx));
+  if (cy0 < ty) { ctx.moveTo(nubX - 7, cy0 + cardH); ctx.lineTo(nubX + 7, cy0 + cardH); ctx.lineTo(nubX, cy0 + cardH + 8); }
+  else { ctx.moveTo(nubX - 7, cy0); ctx.lineTo(nubX + 7, cy0); ctx.lineTo(nubX, cy0 - 8); }
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(12,20,14,0.94)';
+  roundedRect(ctx, cx0, cy0, cardW, cardH, 8); ctx.fill();
+  ctx.strokeStyle = fc.lethal ? '#e63946' : '#ffd60a'; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.textAlign = 'center';
+  lines.forEach((ln, i) => {
+    ctx.font = ln.font; ctx.fillStyle = ln.col;
+    ctx.fillText(ln.text, cx0 + cardW / 2, cy0 + 24 + i * 19);
+  });
+  ctx.textAlign = 'left';
 }
 
 export function renderBattle(ctx, state, ui) {
   ctx.clearRect(0, 0, BOARD_W, BOARD_H);
-  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) drawTerrainTile(ctx, terrainAt(state, x, y), x, y);
-  // Raised terrain casts a soft shadow onto the tile below it, so hills,
-  // cliffs, forts and rocks sit IN the landscape instead of on top of it.
-  for (let y = 0; y < MAP_H - 1; y++) {
-    for (let x = 0; x < MAP_W; x++) {
-      const ch = terrainAt(state, x, y);
-      if (ch !== 'H' && ch !== 'C' && ch !== 'B' && ch !== '#') continue;
-      const [px, py] = tileXY(x, y + 1);
-      const cast = ctx.createLinearGradient(px, py, px, py + 16);
-      cast.addColorStop(0, 'rgba(10,20,10,0.30)');
-      cast.addColorStop(1, 'rgba(10,20,10,0)');
-      ctx.fillStyle = cast;
-      ctx.fillRect(px + 3, py, TILE_W - 6, 16);
-    }
-  }
-  // One soft light wash + gentle vignette: the board gains a lit centre and
-  // shaded rim without hiding a single tile or telegraph.
-  const light = ctx.createRadialGradient(BOARD_W * 0.42, BOARD_H * 0.36, 60, BOARD_W / 2, BOARD_H / 2, BOARD_W * 0.72);
-  light.addColorStop(0, 'rgba(255,244,190,0.07)');
-  light.addColorStop(0.62, 'rgba(255,255,255,0)');
-  light.addColorStop(1, 'rgba(0,0,0,0.13)');
-  ctx.fillStyle = light;
-  ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+  const layer = terrainLayer(state);
+  if (layer) ctx.drawImage(layer, 0, 0);
+  else for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) drawTerrainTile(ctx, terrainAt(state, x, y), x, y);
   drawTelegraphs(ctx, state);
   const cur = currentUnit(state);
   // Move overlay for the active player unit (translucent: board stays visible)
   if (cur && cur.side === 'player' && !cur.moved && !state.result && ui.showMove) {
     for (const t of reachableTiles(state, cur)) {
       const [px, py] = tileXY(t.x, t.y);
+      const ty = py - tileLift(terrainAt(state, t.x, t.y), t.y);
       ctx.fillStyle = 'rgba(76,201,240,0.30)';
-      roundedRect(ctx, px + 3, py + 3, TILE_W - 6, TILE_H - 6, 8); ctx.fill();
+      roundedRect(ctx, px + 3, ty + 3, TILE_W - 6, TILE_H - 6, 8); ctx.fill();
       ctx.strokeStyle = 'rgba(190,235,255,0.75)'; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.95)';
-      ctx.beginPath(); ctx.arc(px + TILE_W / 2, py + TILE_H / 2, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px + TILE_W / 2, ty + TILE_H / 2, 4, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = 'rgba(20,90,140,0.65)'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.arc(px + TILE_W / 2, py + TILE_H / 2, 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px + TILE_W / 2, ty + TILE_H / 2, 7, 0, Math.PI * 2); ctx.stroke();
     }
   }
   // Attackable targets ring when a skill is armed
@@ -608,11 +734,12 @@ export function renderBattle(ctx, state, ui) {
       const d = Math.abs(cur.x - u.x) + Math.abs(cur.y - u.y);
       if (d >= (skill.minRange || 1) && d <= skill.range + (terrainAt(state, cur.x, cur.y) === 'H' && skill.range >= 2 ? 1 : 0)) {
         const [px, py] = tileXY(u.x, u.y);
+        const ty = py - tileLift(terrainAt(state, u.x, u.y), u.y);
         ctx.fillStyle = 'rgba(255,107,107,0.10)';
-        roundedRect(ctx, px + 3, py + 3, TILE_W - 6, TILE_H - 6, 8); ctx.fill();
+        roundedRect(ctx, px + 3, ty + 3, TILE_W - 6, TILE_H - 6, 8); ctx.fill();
         // Corner brackets read as a targeting reticle, not another grid line.
         ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
-        const c = 13, x0 = px + 4, y0 = py + 4, x1 = px + TILE_W - 4, y1 = py + TILE_H - 4;
+        const c = 13, x0 = px + 4, y0 = ty + 4, x1 = px + TILE_W - 4, y1 = ty + TILE_H - 4;
         ctx.beginPath();
         ctx.moveTo(x0, y0 + c); ctx.lineTo(x0, y0); ctx.lineTo(x0 + c, y0);
         ctx.moveTo(x1 - c, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + c);
@@ -624,10 +751,11 @@ export function renderBattle(ctx, state, ui) {
   }
   if (ui.hover) {
     const [px, py] = tileXY(ui.hover.x, ui.hover.y);
+    const ty = py - tileLift(terrainAt(state, ui.hover.x, ui.hover.y), ui.hover.y);
     ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 4;
-    roundedRect(ctx, px + 2, py + 2, TILE_W - 4, TILE_H - 4, 7); ctx.stroke();
+    roundedRect(ctx, px + 2, ty + 2, TILE_W - 4, TILE_H - 4, 7); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2;
-    roundedRect(ctx, px + 2, py + 2, TILE_W - 4, TILE_H - 4, 7); ctx.stroke();
+    roundedRect(ctx, px + 2, ty + 2, TILE_W - 4, TILE_H - 4, 7); ctx.stroke();
   }
   // Painter's order: lower rows draw over upper rows, so units gain depth.
   const drawOrder = [...livingUnits(state)].sort((a, b) => (a.y - b.y) || (a.x - b.x));
@@ -641,17 +769,17 @@ export function renderBattle(ctx, state, ui) {
     if (target && skill && skill.kind === 'chain' && state.forecast.chainTargetId) {
       const jump = state.units.find((u) => u.id === state.forecast.chainTargetId);
       if (jump) { // lightning link to the chain neighbour, with a soft glow
-        const [tx, ty] = tileXY(target.x, target.y);
-        const [jx, jy] = tileXY(jump.x, jump.y);
+        const [tcx, tcy] = tileCenter(state, target.x, target.y);
+        const [jcx, jcy] = tileCenter(state, jump.x, jump.y);
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         for (const [w, col] of [[7, 'rgba(255,214,10,0.28)'], [3.4, '#ffe66d'], [1.4, '#ffffff']]) {
           ctx.strokeStyle = col; ctx.lineWidth = w;
-          ctx.beginPath(); ctx.moveTo(tx + TILE_W / 2, ty + TILE_H / 2);
-          ctx.lineTo((tx + jx) / 2 + TILE_W / 2, (ty + jy) / 2 + TILE_H / 2 - 12);
-          ctx.lineTo(jx + TILE_W / 2, jy + TILE_H / 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(tcx, tcy);
+          ctx.lineTo((tcx + jcx) / 2, (tcy + jcy) / 2 - 12);
+          ctx.lineTo(jcx, jcy); ctx.stroke();
         }
         ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-        const lx = (tx + jx) / 2 + TILE_W / 2, ly = (ty + jy) / 2 + TILE_H / 2 - 18;
+        const lx = (tcx + jcx) / 2, ly = (tcy + jcy) / 2 - 18;
         const tw = ctx.measureText('CHAIN ×0.5').width + 14;
         ctx.fillStyle = 'rgba(15,20,16,0.82)'; roundedRect(ctx, lx - tw / 2, ly - 14, tw, 19, 6); ctx.fill();
         ctx.fillStyle = '#ffe66d';
@@ -659,6 +787,7 @@ export function renderBattle(ctx, state, ui) {
         ctx.textAlign = 'left';
       }
     }
+    if (target) drawForecastCard(ctx, state, target);
   }
   // Round banner strip along the board foot: mission, round, ARUS chain,
   // relics carried and enemies left — progression printed in-frame.
