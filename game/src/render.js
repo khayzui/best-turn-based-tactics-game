@@ -1,8 +1,10 @@
 // render.js — draws the battle board on canvas: terrain with readable icons,
 // move/range overlays that never hide the board, red telegraph tiles with
-// their damage printed on them, the SHOVE arrow into hazards, and large
-// unit silhouettes that differ per class (spear, bow, horse, shield, staff,
-// keris, buffalo horns, the River Queen's crown...) with HP bars and levels.
+// their damage printed on them, the DORONG shove arrow and TARIK pull arrow
+// into hazards, and large unit silhouettes that differ per class (spear,
+// bow, horse, shield, staff, keris, buffalo horns, fishing net, rain cloud,
+// crocodile, estuary bar, the River Queen's crown...) with HP bars, levels
+// and a FASE 2 marker on enraged bosses.
 import { MAP_W, MAP_H, TERRAIN } from './data-missions.js';
 import { CLASSES } from './data-classes.js';
 import { terrainAt, unitAt, currentUnit, reachableTiles, livingUnits, shoveDirection } from './world.js';
@@ -108,6 +110,10 @@ export function drawUnitSilhouette(ctx, shape, color, big) {
     case 'scout': body(); ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, -16, 10, Math.PI, 0); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#adb5bd'; ctx.beginPath(); ctx.arc(20, -6, 4, 0, Math.PI * 2); ctx.fill(); break;
     case 'blade': body(); line(12, 8, 28, -18, 4, '#e9ecef'); line(10, 2, 16, 10, 3, '#ffd60a'); break;
     case 'queen': body(); ctx.fillStyle = '#ffd60a'; ctx.beginPath(); ctx.moveTo(-10, -22); ctx.lineTo(-6, -32); ctx.lineTo(0, -24); ctx.lineTo(6, -32); ctx.lineTo(10, -22); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#64dfdf'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-18, 22); ctx.quadraticCurveTo(0, 12, 18, 22); ctx.stroke(); break;
+    case 'net': body(); ctx.strokeStyle = '#e9ecef'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(16, 2, 13, 0, Math.PI * 2); ctx.stroke(); for (const o of [-7, 0, 7]) { line(16 + o, -10, 16 + o, 14, 1, '#e9ecef'); line(4, 2 + o, 28, 2 + o, 1, '#e9ecef'); } line(6, 12, 16, 2, 2, '#6f4e37'); break;
+    case 'rain': body(); ctx.fillStyle = '#e9ecef'; ctx.beginPath(); ctx.arc(8, -26, 9, Math.PI * 0.5, Math.PI * 1.5); ctx.arc(18, -30, 10, Math.PI, Math.PI * 2); ctx.arc(26, -26, 8, Math.PI * 1.5, Math.PI * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#4cc9f0'; ctx.lineWidth = 2; for (const o of [10, 18, 26]) { ctx.beginPath(); ctx.moveTo(o, -18); ctx.lineTo(o - 3, -8); ctx.stroke(); } line(-12, 16, -18, -16, 3); break;
+    case 'croc': ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(0, 14, 21, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(14, 10); ctx.lineTo(30, 14); ctx.lineTo(14, 18); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffffff'; for (const o of [20, 25]) { ctx.beginPath(); ctx.moveTo(o, 13); ctx.lineTo(o + 2, 17); ctx.lineTo(o + 4, 13); ctx.closePath(); ctx.fill(); } ctx.fillStyle = color; for (const o of [-12, -4, 4]) { ctx.beginPath(); ctx.moveTo(o, 6); ctx.lineTo(o + 4, 0); ctx.lineTo(o + 8, 6); ctx.closePath(); ctx.fill(); } body(); line(-16, 14, -26, 20, 3); break;
+    case 'estuary': body(); ctx.fillStyle = '#6c757d'; ctx.fillRect(10, -20, 6, 36); ctx.fillRect(22, -20, 6, 36); ctx.fillRect(8, -22, 22, 6); ctx.strokeRect(8, -22, 22, 6); ctx.strokeStyle = '#48cae4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-18, 24); ctx.quadraticCurveTo(-6, 16, 6, 24); ctx.quadraticCurveTo(14, 29, 24, 23); ctx.stroke(); break;
     default: body();
   }
   ctx.restore();
@@ -143,7 +149,11 @@ export function drawUnit(ctx, state, unit, ui) {
   if (unit.bossId) {
     ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(px - 6, py - 16, TILE_W + 12, 14);
     ctx.fillStyle = '#ffd60a'; ctx.font = 'bold 11px sans-serif';
-    ctx.fillText(unit.name.toUpperCase(), cx, py - 5);
+    ctx.fillText(unit.name.toUpperCase() + (unit.phase2 ? ' · FASE 2' : ''), cx, py - 5);
+    if (unit.phase2) { // enrage ring: the phase change is visible at a glance
+      ctx.strokeStyle = '#ff922b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(cx, cy + 24, 30, 10, 0, 0, Math.PI * 2); ctx.stroke();
+    }
   }
   if (unit.guardDef > 0) { ctx.fillStyle = '#a5d8ff'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('GUARD +' + unit.guardDef, cx, py + TILE_H - 4); }
   if (unit.burn > 0) { ctx.fillStyle = '#ff922b'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('BURN', cx + 22, py + TILE_H - 4); }
@@ -194,6 +204,26 @@ export function drawShoveArrow(ctx, state, attacker, target, push) {
   ctx.textAlign = 'left';
 }
 
+// TARIK arrow: from the target back toward the attacker, in river blue.
+export function drawPullArrow(ctx, state, attacker, target, pull) {
+  const dir = shoveDirection(target, attacker);
+  const [px, py] = tileXY(target.x, target.y);
+  const cx = px + TILE_W / 2, cy = py + TILE_H / 2;
+  const ex = cx + dir.x * TILE_W * pull, ey = cy + dir.y * TILE_H * pull;
+  ctx.strokeStyle = '#4cc9f0'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.fillStyle = '#4cc9f0';
+  ctx.beginPath();
+  ctx.moveTo(ex + dir.x * 14, ey + dir.y * 14);
+  ctx.lineTo(ex - dir.y * 10, ey - dir.x * 10);
+  ctx.lineTo(ex + dir.y * 10, ey + dir.x * 10);
+  ctx.closePath(); ctx.fill();
+  ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#06231f';
+  ctx.fillText('TARIK!', (cx + ex) / 2, (cy + ey) / 2 - 10);
+  ctx.textAlign = 'left';
+}
+
 export function renderBattle(ctx, state, ui) {
   ctx.clearRect(0, 0, BOARD_W, BOARD_H);
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) drawTerrainTile(ctx, terrainAt(state, x, y), x, y);
@@ -234,10 +264,27 @@ export function renderBattle(ctx, state, ui) {
     const target = state.units.find((u) => u.id === state.forecast.targetId);
     const skill = Object.values(SKILLS).find((s) => s.name === state.forecast.skillId);
     if (target && skill && skill.push > 0) drawShoveArrow(ctx, state, cur, target, skill.push);
+    if (target && skill && skill.pull > 0) drawPullArrow(ctx, state, cur, target, skill.pull);
+    if (target && skill && skill.kind === 'chain' && state.forecast.chainTargetId) {
+      const jump = state.units.find((u) => u.id === state.forecast.chainTargetId);
+      if (jump) { // lightning link to the chain neighbour
+        const [tx, ty] = tileXY(target.x, target.y);
+        const [jx, jy] = tileXY(jump.x, jump.y);
+        ctx.strokeStyle = '#ffe66d'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(tx + TILE_W / 2, ty + TILE_H / 2);
+        ctx.lineTo((tx + jx) / 2 + TILE_W / 2, (ty + jy) / 2 + TILE_H / 2 - 12);
+        ctx.lineTo(jx + TILE_W / 2, jy + TILE_H / 2); ctx.stroke();
+        ctx.fillStyle = '#1b1b1b'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('CHAIN ×0.5', (tx + jx) / 2 + TILE_W / 2, (ty + jy) / 2 + TILE_H / 2 - 18);
+        ctx.textAlign = 'left';
+      }
+    }
   }
-  // Round banner strip along the board foot
+  // Round banner strip along the board foot: mission, round, ARUS chain,
+  // relics carried and enemies left — progression printed in-frame.
   ctx.fillStyle = 'rgba(10,20,16,0.82)';
   ctx.fillRect(0, BOARD_H - 26, BOARD_W, 26);
   ctx.fillStyle = '#ffe66d'; ctx.font = 'bold 15px sans-serif';
-  ctx.fillText('Mission ' + state.mission.id + '/24 · Round ' + state.round + ' · ' + state.mission.name + ' · Enemies left: ' + livingUnits(state, 'enemy').length, 12, BOARD_H - 8);
+  ctx.fillText('Mission ' + state.mission.id + '/36 · Round ' + state.round + ' · ' + state.mission.name +
+    ' · ARUS chain ×' + (state.chain || 0) + ' · Relics ' + (state.relicCount || 0) + '/12 · Enemies left: ' + livingUnits(state, 'enemy').length, 12, BOARD_H - 8);
 }

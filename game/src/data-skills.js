@@ -1,10 +1,15 @@
-// data-skills.js — the 32 named skills of DORONG SUNGAI, two per unit class.
-// A skill is one data row the combat engine in world.js interprets:
-//   kind    damage | shove | heal | buff | twist | swap | aoe | guard
+// data-skills.js — the 48 named skills of DORONG SUNGAI v2: two or three
+// per unit class across 20 classes (8 classes carry a third signature
+// skill). A skill is one data row the combat engine in world.js interprets:
+//   kind    damage | shove | pull | chain | heal | buff | twist | swap |
+//           aoe | guard
 //   power   damage/heal added to the user's attack (or flat heal for heal)
 //   acc     hit-chance modifier added to the base 70
 //   range   Manhattan range the skill can target at (min..max via minRange)
 //   push    tiles the target is shoved away from the user (hazards bite!)
+//   pull    tiles the target is dragged toward the user (TARIK!)
+//   chain   kind 'chain': half damage jumps to a foe beside the target
+//   turns   twist strength in quarter turns (1 = 90°, 2 = 180°)
 //   note    one-line rule text shown in the forecast box and roster
 export const SKILLS = {
   // Prajurit Tombak — the river spearman, built around the signature shove
@@ -48,16 +53,37 @@ export const SKILLS = {
   jejakSungai:   { name: 'Jejak Sungai',   kind: 'buff',   power: 2, acc: 100, range: 2, push: 0, moveBuff: 2, note: 'Ally gains +2 move on their next turn.' },
   // Pendekar — blade master
   sabetSungai:   { name: 'Sabet Sungai',   kind: 'damage', power: 3, acc: 10, range: 1, push: 1, note: 'River slash with a 1-tile shove.' },
-  arusBalik:     { name: 'Arus Balik',     kind: 'twist',  power: 0, acc: 100, range: 2, push: 0, note: 'TWIST: reverse an enemy telegraph 180 degrees.' },
+  arusBalik:     { name: 'Arus Balik',     kind: 'twist',  power: 0, acc: 100, range: 2, push: 0, turns: 2, note: 'TWIST: reverse an enemy telegraph 180 degrees.' },
   // Penunggang Kerbau — buffalo rider
   tandukKerbau:  { name: 'Tanduk Kerbau',  kind: 'shove',  power: 2, acc: 5,  range: 1, push: 2, note: 'Buffalo horns: SHOVE 2 tiles.' },
   injakLumpur:   { name: 'Injak Lumpur',   kind: 'aoe',    power: 1, acc: 10, range: 1, push: 0, slow: 1, note: 'Mud stomp slows every adjacent foe.' },
   // Ratu Sungai — the river queen, hero of the final region
   titahSungai:   { name: 'Titah Sungai',   kind: 'shove',  power: 3, acc: 15, range: 2, push: 2, note: 'The river itself shoves 2 tiles at range 2.' },
   gelombangRatu: { name: 'Gelombang Ratu', kind: 'aoe',    power: 3, acc: 10, range: 2, push: 1, note: 'A wave shoves every foe within range 2.' },
+  // ---- v2: third signature skills for four hero classes ----
+  arusDorong:    { name: 'Arus Dorong',    kind: 'chain',  power: 2, acc: 10, range: 1, push: 1, note: 'CHAIN shove: hit, shove 1, half damage jumps to a foe beside the target.' },
+  berkatArus:    { name: 'Berkat Arus',    kind: 'buff',   power: 2, acc: 100, range: 2, push: 0, atkBuff: 2, moveBuff: 1, note: 'Ally gains +2 attack and +1 move.' },
+  tebasBerantai: { name: 'Tebas Berantai', kind: 'chain',  power: 3, acc: 10, range: 1, push: 1, note: 'CHAIN slash: shove 1, half damage chains to the next foe.' },
+  pasangNaik:    { name: 'Pasang Naik',    kind: 'aoe',    power: 3, acc: 10, range: 3, minRange: 2, push: 1, slow: 1, note: 'Rising tide: area hit that shoves and slows.' },
+  // Nelayan Sungai — river fisher: TARIK (pull) drags foes into hazards
+  jalaSungai:    { name: 'Jala Sungai',    kind: 'pull',   power: 0, acc: 15, range: 2, pull: 1, note: 'TARIK: net drags a foe 1 tile toward you.' },
+  dayungPukul:   { name: 'Dayung Pukul',   kind: 'shove',  power: 1, acc: 10, range: 1, push: 1, note: 'Oar swing: shove 1 tile.' },
+  tarikArus:     { name: 'Tarik Arus',     kind: 'pull',   power: 1, acc: 20, range: 3, minRange: 2, pull: 2, note: 'TARIK 2: the current drags a foe 2 tiles toward you.' },
+  // Pawang Hujan — rain shaman of the flooded estuary
+  hujanDeras:    { name: 'Hujan Deras',    kind: 'aoe',    power: 2, acc: 10, range: 3, minRange: 2, push: 0, slow: 1, note: 'Downpour: area hit, foes slowed by mud.' },
+  petirMuara:    { name: 'Petir Muara',    kind: 'chain',  power: 3, acc: 5,  range: 3, minRange: 2, push: 0, note: 'CHAIN lightning: half damage jumps to a foe beside the target.' },
+  panggilBanjir: { name: 'Panggil Banjir', kind: 'shove',  power: 2, acc: 10, range: 2, push: 1, slow: 2, note: 'Flood surge: shove 1 and slow 2.' },
+  // Pemburu Buaya — crocodile hunter of the swamp mouth
+  tombakBuaya:   { name: 'Tombak Buaya',   kind: 'damage', power: 3, acc: 10, range: 2, minRange: 2, push: 0, note: 'Heavy spear cast at range 2.' },
+  jeratBuaya:    { name: 'Jerat Buaya',    kind: 'damage', power: 1, acc: 20, range: 1, push: 0, slow: 2, note: 'Croc snare: target loses 2 move.' },
+  sergapRawa:    { name: 'Sergap Rawa',    kind: 'chain',  power: 2, acc: 15, range: 1, push: 0, note: 'CHAIN ambush: half damage jumps to the next foe.' },
+  // Penjaga Muara — estuary guard, last line before the capital
+  palangMuara:   { name: 'Palang Muara',   kind: 'shove',  power: 2, acc: 10, range: 1, push: 2, note: 'Estuary bar: SHOVE 2 tiles.' },
+  kunciMuara:    { name: 'Kunci Muara',    kind: 'guard',  power: 5, acc: 100, range: 0, push: 0, note: 'Guard: +5 defense until your next turn.' },
+  arusMuara:     { name: 'Arus Muara',     kind: 'twist',  power: 0, acc: 100, range: 2, push: 0, turns: 2, note: 'TWIST: reverse an enemy telegraph 180 degrees.' },
 };
 
-export const SKILL_COUNT = Object.keys(SKILLS).length; // 32 named skills
+export const SKILL_COUNT = Object.keys(SKILLS).length; // 48 named skills
 
 export function skillName(id) {
   return SKILLS[id] ? SKILLS[id].name : id;

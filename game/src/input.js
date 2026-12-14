@@ -1,7 +1,7 @@
 // input.js — mouse and keyboard for DORONG SUNGAI. Click a glowing tile to
 // move, click a skill then a target to see the forecast, click again to
-// strike. Keyboard: arrows move the cursor, Enter confirms, 1/2 arm skills,
-// W waits, Esc cancels, M mutes.
+// strike. Keyboard: arrows move the cursor, Enter confirms, 1/2/3 arm
+// skills, W waits, Esc cancels, M mutes.
 import { TILE_W, TILE_H } from './render.js';
 import { MAP_W, MAP_H } from './data-missions.js';
 
@@ -31,6 +31,7 @@ export function attachInput(canvas, handlers) {
     if (e.key === 'Escape') handlers.onCancel();
     else if (e.key === '1') handlers.onSkillKey(0);
     else if (e.key === '2') handlers.onSkillKey(1);
+    else if (e.key === '3') handlers.onSkillKey(2);
     else if (e.key === 'w' || e.key === 'W') handlers.onWait();
     else if (e.key === 'm' || e.key === 'M') handlers.onMute();
     else if (e.key === 'Enter') handlers.onConfirm();

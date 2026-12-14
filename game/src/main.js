@@ -5,6 +5,7 @@
 import {
   newBattle, loadSave, currentUnit, moveUnit, useSkill, advanceTurn,
   enemyTakeTurn, forecastAttack, inSkillRange, unitAt, livingUnits, terrainAt,
+  clearedCount,
 } from './world.js';
 import { CLASSES } from './data-classes.js';
 import { SKILLS } from './data-skills.js';
@@ -56,7 +57,7 @@ function refresh() {
   renderBattle(ctx, state, ui);
   renderTurnOrder(el('turn-order'), state);
   const cur = currentUnit(state);
-  el('mission-strip').textContent = CONTENT_STRIP + ' · Mission ' + state.mission.id + '/24 · Round ' + state.round + ' · ' + objectiveText(state.mission);
+  el('mission-strip').textContent = CONTENT_STRIP + ' · ' + clearedCount(save) + '/36 cleared · Mission ' + state.mission.id + '/36 · Round ' + state.round + ' · ' + objectiveText(state.mission);
   el('boss-slot').innerHTML = bossBarHtml(state);
   el('unit-slot').innerHTML = unitCardHtml(inspectUnit || cur);
   el('forecast-slot').innerHTML = forecastHtml(state);
@@ -148,7 +149,7 @@ function onTile(x, y) {
     const target = clicked;
     const validSide = skill.kind === 'heal' || skill.kind === 'buff' ? target && target.side === 'player' : target && target.side === 'enemy';
     if (target && validSide && inSkillRange(state, cur, skill, target.x, target.y)) {
-      if (skill.kind === 'damage' || skill.kind === 'shove' || skill.kind === 'aoe') {
+      if (skill.kind === 'damage' || skill.kind === 'shove' || skill.kind === 'pull' || skill.kind === 'chain' || skill.kind === 'aoe') {
         if (state.forecast && state.forecast.targetId === target.id) {
           const hpBefore = target.hp;
           useSkill(state, cur, state.pendingSkill, target);
@@ -193,7 +194,7 @@ function onHover(t) {
     const cur = currentUnit(state);
     if (state.pendingSkill && cur && cur.side === 'player' && u && u.side === 'enemy') {
       const skill = SKILLS[state.pendingSkill];
-      if ((skill.kind === 'damage' || skill.kind === 'shove' || skill.kind === 'aoe') && inSkillRange(state, cur, skill, u.x, u.y)) {
+      if ((skill.kind === 'damage' || skill.kind === 'shove' || skill.kind === 'pull' || skill.kind === 'chain' || skill.kind === 'aoe') && inSkillRange(state, cur, skill, u.x, u.y)) {
         state.forecast = forecastAttack(state, cur, skill, u);
       }
     }
@@ -226,7 +227,7 @@ attachInput(canvas, {
   onCancel,
   onSkillKey: (i) => {
     const cur = state && currentUnit(state);
-    if (cur && cur.side === 'player') armSkill(CLASSES[cur.classId].skills[i]);
+    if (cur && cur.side === 'player' && CLASSES[cur.classId].skills[i]) armSkill(CLASSES[cur.classId].skills[i]);
   },
   onWait: () => endPlayerTurn(),
   onMute: () => { el('btn-mute').textContent = toggleMute() ? '🔇 Sound off' : '🔊 Sound on'; },
