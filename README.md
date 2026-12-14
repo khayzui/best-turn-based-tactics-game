@@ -6,10 +6,10 @@
 
 **36 missions · 20 classes · 48 skills · 12 relics · 108 stars · 9 terrains · 5 named two-phase bosses — a turn-based tactics game whose verbs are DORONG (shove), TARIK (pull) and CHAIN: push raiders into rivers, cliffs and fire, drag them back into the current, chain lightning between foes, read the red telegraphs where enemy blows will land, then twist those telegraphs onto empty ground. Hold the river forts of Tirtawangi until the harvest fleet arrives, or the rice never reaches the capital. Endless Sungai and Daily Arus skirmishes replay unlocked missions with fresh seeds.**
 
-![Mission 29 mid-battle: layered river terrain, unit shadows and class gear, forecast damage math, MISS-risk reason, DORONG arrow into the river, red telegraphs](screenshots/1-battle.jpg)
+![Mission 29 mid-battle on the raised-block 2.5D board: extruded terrain with sunken river, forecast card pinned to the target (DMG 15, HIT 68%, MISS 32%, LETHAL), DORONG arrow into the river, red telegraphs](screenshots/1-battle.jpg)
 ![Campaign map: 36 missions in 4 biomes, 18/36 cleared, stars and relics earned, Endless Sungai and Daily Arus mode tiles](screenshots/2-campaign.jpg)
 ![Roster: 20 classes with stats and skills, medals strip, plus the 12-relic armory shelf](screenshots/3-roster.jpg)
-![Boss fight: Laksamana Banjir in FASE 2 with his 3x3 telegraph](screenshots/4-boss.jpg)
+![Boss fight: Laksamana Banjir in FASE 2, cliff blocks towering over the river, his 3x3 telegraph and a DMG 29 LETHAL forecast card](screenshots/4-boss.jpg)
 
 ## How it plays
 
