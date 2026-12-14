@@ -16,6 +16,16 @@ export function starString(n) {
   return '★'.repeat(n) + '☆'.repeat(3 - n);
 }
 
+// Medal honours derived honestly from the save: every cleared mission earned
+// the Victory medal; a perfect 3-star mission earned all three medals
+// (Victory, No unit down, Fast win) on its result card.
+export function medalSummary(save) {
+  const values = Object.values(save.stars || {});
+  const victories = values.filter((v) => v >= 1).length;
+  const perfect = values.filter((v) => v === 3).length;
+  return { victories, perfect, stars: totalStars(save) };
+}
+
 export function renderCampaign(el, save, onPick) {
   const stars = totalStars(save);
   const cleared = clearedCount(save);
@@ -24,6 +34,11 @@ export function renderCampaign(el, save, onPick) {
     '<div class="strip">' + CONTENT_STRIP + ' · ' + cleared + '/' + MISSION_COUNT + ' cleared · Stars ' + stars + '/' + STAR_TOTAL + ' · Relics ' + relics.length + '/' + RELIC_COUNT + '</div>' +
     '<p class="story">The harvest fleet sails in 36 missions. Hold every river fort of Tirtawangi until it arrives — if a fort falls, the rice never reaches the capital. Every 3rd mission earns a named relic: ' +
     (relics.length ? relics.map((r) => r.icon + ' ' + r.name).join(' · ') : 'none yet — clear Mission 3 for the Dayung Emas') + '.</p></div>';
+  // Mode tiles: endless/daily skirmishes reuse unlocked missions through the
+  // same mission-start path as the nodes below — no separate rules.
+  html += '<div class="mode-row">' +
+    '<button class="mode-tile endless" data-mode="endless"><b>🌊 ENDLESS SUNGAI</b><span>Endless skirmish — a random unlocked mission, fresh seed every run</span></button>' +
+    '<button class="mode-tile daily" data-mode="daily"><b>☀ DAILY ARUS</b><span>Today\'s river challenge — one seeded mission for the whole day</span></button></div>';
   html += '<div class="campaign-map">';
   REGIONS.forEach((region, ri) => {
     html += '<div class="region region-' + ri + '"><h3>' + region + '</h3><div class="nodes">';
@@ -43,6 +58,19 @@ export function renderCampaign(el, save, onPick) {
   el.innerHTML = html;
   el.querySelectorAll('.node:not(.locked)').forEach((b) => {
     b.addEventListener('click', () => onPick(Number(b.dataset.mission)));
+  });
+  el.querySelectorAll('[data-mode]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const unlocked = Math.max(1, Math.min(MISSION_COUNT, save.unlocked || 1));
+      if (b.dataset.mode === 'daily') {
+        const day = new Date().toISOString().slice(0, 10);
+        let h = 0;
+        for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) % 9973;
+        onPick((h % unlocked) + 1);
+      } else {
+        onPick(1 + Math.floor(Math.random() * unlocked));
+      }
+    });
   });
 }
 
@@ -64,8 +92,16 @@ export function renderRoster(el, save) {
       '<div class="roster-blurb">' + c.blurb + (wounded ? ' <b class="hurt">WOUNDED — rests next mission</b>' : '') + '</div></div>';
   }
   html += '</div>';
-  // The relic shelf: all 12 pusaka, earned ones lit with their bonus.
-  html += '<div class="relic-shelf"><div class="relic-title">RELICS — earned every 3 missions (' + relics.length + '/' + RELIC_COUNT + ')</div><div class="relic-row">';
+  // Medals strip: the result-card honours, visible beside the armory.
+  const medals = medalSummary(save);
+  html += '<div class="medal-strip"><span class="medal-title">MEDALS</span>' +
+    '<span class="medal-badge earned">🏅 Victory ×' + medals.victories + '</span>' +
+    '<span class="medal-badge' + (medals.perfect ? ' earned' : '') + '">🛡 No unit down</span>' +
+    '<span class="medal-badge' + (medals.perfect ? ' earned' : '') + '">⚡ Fast win</span>' +
+    '<span class="medal-badge perfect">★★★ Perfect missions ×' + medals.perfect + '</span>' +
+    '<span class="medal-note">Medals are awarded on every result card — a 3★ win earns all three · Stars ' + medals.stars + '/' + STAR_TOTAL + '</span></div>';
+  // The armory shelf: all 12 pusaka, earned ones lit with their bonus.
+  html += '<div class="relic-shelf"><div class="relic-title">ARMORY — RELICS earned every 3 missions (' + relics.length + '/' + RELIC_COUNT + ')</div><div class="relic-row">';
   for (const r of RELICS) {
     const got = earnedIds.has(r.id);
     html += '<span class="relic-chip' + (got ? ' earned' : ' locked') + '" title="' + r.note + '">' + r.icon + ' ' + r.name + (got ? '' : ' · M' + r.mission) + '</span>';
